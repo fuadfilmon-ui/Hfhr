@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fast Keno Pro - @filimoon21</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg: #0f0f0f; --gold: #f39c12; --green: #27ae60;
+            --red: #e74c3c; --card: #1a1a1a; --num-bg: #2c3e50;
+        }
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg); color: white; margin: 0; padding: 12px;
+            text-align: center; overflow-x: hidden; user-select: none;
+        }
+        .header {
+            background: linear-gradient(145deg, #222, #000);
+            padding: 15px; border-radius: 15px; border: 1px solid var(--gold);
+            margin-bottom: 10px;
+        }
+        .balance { font-size: 30px; font-weight: bold; color: var(--gold); }
+        .display-area {
+            background: var(--card); border-radius: 15px; padding: 10px;
+            margin-bottom: 10px; border: 1px solid #333; min-height: 140px;
+        }
+        #currentNum { font-size: 60px; font-weight: 900; color: var(--gold); height: 65px; line-height: 65px; }
+        .balls-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 10px; }
+        .ball {
+            width: 28px; height: 28px; background: #444; border-radius: 50%;
+            font-size: 11px; display: flex; align-items: center; justify-content: center;
+            border: 1px solid var(--gold); animation: pop 0.3s ease-out;
+        }
+        .grid {
+            display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px;
+            background: #000; padding: 10px; border-radius: 12px; margin-bottom: 15px;
+        }
+        .num {
+            background: var(--num-bg); padding: 10px 0; font-size: 13px;
+            border-radius: 6px; cursor: pointer; transition: 0.2s;
+        }
+        .num.selected { background: var(--gold); color: #000; font-weight: bold; }
+        .num.winner { background: var(--green) !important; color: white; transform: scale(1.1); }
+        .btn {
+            padding: 16px; border: none; border-radius: 12px;
+            font-weight: bold; cursor: pointer; width: 100%; font-size: 16px;
+            margin-bottom: 8px;
+        }
+        .play-btn { background: var(--gold); color: #000; }
+        .wallet-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .dep-btn { background: var(--green); color: white; }
+        .with-btn { background: var(--red); color: white; }
+        .panel {
+            background: #1a1a1a; padding: 15px; border-radius: 10px; margin-top: 8px;
+            display: none; text-align: left; font-size: 14px; border-left: 4px solid var(--gold);
+        }
+        @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div id="userName" style="font-size: 11px; color: #888;">ተጫዋች</div>
+        <div class="balance"><span id="balanceDisplay">190.00</span> ETB</div>
+    </div>
+
+    <div class="display-area">
+        <div id="currentNum">--</div>
+        <div id="ballsContainer" class="balls-container"></div>
+    </div>
+
+    <div class="grid" id="kenoGrid"></div>
+
+    <button id="playBtn" class="btn play-btn" onclick="startGame()">🎰 እጣ አውጣ (Live Draw)</button>
+
+    <div class="wallet-btns">
+        <button class="btn dep-btn" onclick="togglePanel('depPanel')">ገንዘብ አስገባ</button>
+        <button class="btn with-btn" onclick="handleWithdraw()">ገንዘብ አውጣ</button>
+    </div>
+
+    <div id="depPanel" class="panel">
+        <b style="color:var(--gold)">💰 አካውንት ለመሙላት፡</b><br>
+        1. በቴሌብር <b>0998012433</b> ይላኩ።<br>
+        2. ሪሲፕቱን ለ <a href="https://t.me/filimoon21" style="color:var(--gold)">@filimoon21</a> ይላኩ።
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        let balance = parseFloat(localStorage.getItem('keno_balance')) || 190.00;
+        let selectedNums = new Set();
+        let isPlaying = false;
+
+        const grid = document.getElementById('kenoGrid');
+        for (let i = 1; i <= 80; i++) {
+            const d = document.createElement('div');
+            d.className = 'num'; d.innerText = i;
+            d.onclick = () => {
+                if(isPlaying) return;
+                if(selectedNums.has(i)) { selectedNums.delete(i); d.classList.remove('selected'); }
+                else if(selectedNums.size < 10) { selectedNums.add(i); d.classList.add('selected'); }
+            };
+            grid.appendChild(d);
+        }
+
+        function updateUI() {
+            document.getElementById('balanceDisplay').innerText = balance.toFixed(2);
+            localStorage.setItem('keno_balance', balance);
+        }
+
+        async function startGame() {
+            if(selectedNums.size < 2) return tg.showAlert("ቢያንስ 2 ቁጥሮችን ይምረጡ!");
+            if(balance < 10) return tg.showAlert("በቂ ባላንስ የለዎትም!");
+            
+            isPlaying = true; balance -= 10; updateUI();
+            document.getElementById('ballsContainer').innerHTML = "";
+            document.querySelectorAll('.num').forEach(n => n.classList.remove('winner'));
+
+            let winners = [];
+            while(winners.length < 20) {
+                let r = Math.floor(Math.random() * 80) + 1;
+                if(!winners.includes(r)) winners.push(r);
+            }
+
+            for(let n of winners) {
+                document.getElementById('currentNum').innerText = n;
+                const b = document.createElement('div'); b.className = 'ball'; b.innerText = n;
+                document.getElementById('ballsContainer').appendChild(b);
+                document.querySelectorAll('.num')[n-1].classList.add('winner');
+                await new Promise(r => setTimeout(r, 800));
+            }
+            isPlaying = false;
+        }
+
+        function handleWithdraw() {
+            if(balance < 100) return tg.showAlert("ቢያንስ 100 ብር ያስፈልጋል!");
+            tg.showConfirm(`የ ${balance.toFixed(2)} ብር የወጪ ጥያቄ ይላክ?`, (ok) => {
+                if(ok) {
+                    const data = { action: "withdraw", amt: balance.toFixed(2), id: tg.initDataUnsafe.user?.id || "000", name: tg.initDataUnsafe.user?.first_name || "Guest" };
+                    tg.sendData(JSON.stringify(data));
+                    tg.close();
+                }
+            });
+        }
+
+        function togglePanel(id) {
+            const p = document.getElementById(id);
+            p.style.display = p.style.display === "block" ? "none" : "block";
+        }
+        updateUI();
+    </script>
+</body>
+</html>
